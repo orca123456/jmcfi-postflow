@@ -67,8 +67,8 @@ export function usePrefetchAllTabs(role: string | undefined, isInitialLoading: b
         }),
         // Analytics tab
         queryClient.prefetchQuery({
-          queryKey: ['analytics-overview', 'this_month'],
-          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'this_month' }),
+          queryKey: ['analytics-overview', 'all_time'],
+          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'all_time' }),
           staleTime: 5 * 60 * 1000,
         }),
         // Audit Logs tab
@@ -130,7 +130,7 @@ export function usePrefetchAllTabs(role: string | undefined, isInitialLoading: b
       prefetches.push(
         queryClient.prefetchQuery({
           queryKey: ['oh-analytics'],
-          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'this_month' }),
+          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'all_time' }),
           staleTime: 5 * 60 * 1000,
         }),
       );
@@ -141,7 +141,7 @@ export function usePrefetchAllTabs(role: string | undefined, isInitialLoading: b
       prefetches.push(
         queryClient.prefetchQuery({
           queryKey: ['vp-analytics'],
-          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'this_month' }),
+          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'all_time' }),
           staleTime: 5 * 60 * 1000,
         }),
       );
@@ -152,7 +152,7 @@ export function usePrefetchAllTabs(role: string | undefined, isInitialLoading: b
       prefetches.push(
         queryClient.prefetchQuery({
           queryKey: ['imc-analytics'],
-          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'this_month' }),
+          queryFn: () => dashboardApi.getAnalyticsOverview({ period: 'all_time' }),
           staleTime: 5 * 60 * 1000,
         }),
       );

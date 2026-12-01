@@ -609,7 +609,7 @@ class DashboardController extends Controller
      */
     public function getAnalyticsOverview(Request $request): JsonResponse
     {
-        $period = $request->input('period', 'this_month');
+        $period = $request->input('period', 'all_time');
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
 
@@ -766,28 +766,69 @@ class DashboardController extends Controller
             $avgVelocity = '4.2 hrs';
 
             // ── Department Breakdown ──
+            $normalizeDeptKey = static function (?string $value): string {
+                $clean = strtolower(trim((string) $value));
+                if ($clean === '') {
+                    return '';
+                }
+                return preg_replace('/[\s_]+/', ' ', $clean) ?? $clean;
+            };
+
             $departments = \App\Models\Department::all();
-            $postsWithUser = (clone $baseQuery)->with(['requestor'])->get(['id', 'requestor_id']);
+            $postsWithUser = (clone $baseQuery)
+                ->with(['requestor:id,department', 'department:id,department'])
+                ->get(['id', 'requestor_id', 'department_id']);
+
             $deptCounts = [];
+            $deptOriginalLabels = [];
             foreach ($postsWithUser as $pr) {
-                $uDept = $pr->requestor?->department ?? '';
-                if ($uDept) {
-                    $norm = strtolower(trim($uDept));
+                $uDept = trim((string) ($pr->requestor?->department ?: $pr->department?->department ?: ''));
+                if ($uDept !== '') {
+                    $norm = $normalizeDeptKey($uDept);
                     $deptCounts[$norm] = ($deptCounts[$norm] ?? 0) + 1;
+                    if (!isset($deptOriginalLabels[$norm])) {
+                        $deptOriginalLabels[$norm] = $uDept;
+                    }
                 }
             }
-            $departmentBreakdown = $departments->map(function ($dept) use ($deptCounts, $totalVolume) {
+
+            $matchedKeys = [];
+            $departmentBreakdown = $departments->map(function ($dept) use ($deptCounts, $totalVolume, $normalizeDeptKey, &$matchedKeys) {
                 $deptName = $dept->display_name ?? $dept->name;
-                $normName = strtolower(trim($dept->name ?? ''));
-                $normDisp = strtolower(trim($dept->display_name ?? ''));
-                $count = ($deptCounts[$normName] ?? 0) + ($normName !== $normDisp ? ($deptCounts[$normDisp] ?? 0) : 0);
+                $normName = $normalizeDeptKey($dept->name);
+                $normDisp = $normalizeDeptKey($dept->display_name);
+
+                $count = 0;
+                if ($normName !== '' && isset($deptCounts[$normName])) {
+                    $count += $deptCounts[$normName];
+                    $matchedKeys[$normName] = true;
+                }
+                if ($normDisp !== '' && $normDisp !== $normName && isset($deptCounts[$normDisp])) {
+                    $count += $deptCounts[$normDisp];
+                    $matchedKeys[$normDisp] = true;
+                }
+
                 return [
                     'name'       => $deptName,
                     'count'      => (int) $count,
                     'percentage' => $totalVolume > 0 ? round(((int) $count / $totalVolume) * 100) : 0,
                     'barColor'   => '#7C3AED',
                 ];
-            })->sortByDesc('count')->values();
+            });
+
+            // Preserve any submissions whose requestor department name does not match a row in departments table
+            foreach ($deptCounts as $normKey => $count) {
+                if (!isset($matchedKeys[$normKey])) {
+                    $departmentBreakdown->push([
+                        'name'       => $deptOriginalLabels[$normKey] ?? ucwords($normKey),
+                        'count'      => (int) $count,
+                        'percentage' => $totalVolume > 0 ? round(((int) $count / $totalVolume) * 100) : 0,
+                        'barColor'   => '#7C3AED',
+                    ]);
+                }
+            }
+
+            $departmentBreakdown = $departmentBreakdown->sortByDesc('count')->values();
 
             // ── Platform Stats ──
             $driver = \Illuminate\Support\Facades\DB::getDriverName();
@@ -795,13 +836,13 @@ class DashboardController extends Controller
                 $platformRaw = (clone $baseQuery)->selectRaw("
                         COUNT(CASE WHEN target_platforms::text ILIKE '%facebook%' THEN 1 END) as facebook_count,
                         COUNT(CASE WHEN target_platforms::text ILIKE '%instagram%' THEN 1 END) as instagram_count,
-                        COUNT(CASE WHEN target_platforms::text ILIKE '%website%' OR target_platforms::text ILIKE '%web%' THEN 1 END) as website_count
+                        COUNT(CASE WHEN target_platforms::text ILIKE '%website%' OR target_platforms::text ILIKE '%web%' OR target_platforms::text ILIKE '%wordpress%' OR target_platforms::text ILIKE '%portal%' OR target_platforms::text ILIKE '%\"wp\"%' THEN 1 END) as website_count
                     ")->first();
             } else {
                 $platformRaw = (clone $baseQuery)->selectRaw("
-                        COUNT(CASE WHEN target_platforms LIKE '%facebook%' THEN 1 END) as facebook_count,
-                        COUNT(CASE WHEN target_platforms LIKE '%instagram%' THEN 1 END) as instagram_count,
-                        COUNT(CASE WHEN target_platforms LIKE '%website%' OR target_platforms LIKE '%web%' THEN 1 END) as website_count
+                        COUNT(CASE WHEN LOWER(target_platforms) LIKE '%facebook%' THEN 1 END) as facebook_count,
+                        COUNT(CASE WHEN LOWER(target_platforms) LIKE '%instagram%' THEN 1 END) as instagram_count,
+                        COUNT(CASE WHEN LOWER(target_platforms) LIKE '%website%' OR LOWER(target_platforms) LIKE '%web%' OR LOWER(target_platforms) LIKE '%wordpress%' OR LOWER(target_platforms) LIKE '%portal%' OR LOWER(target_platforms) LIKE '%\"wp\"%' THEN 1 END) as website_count
                     ")->first();
             }
 

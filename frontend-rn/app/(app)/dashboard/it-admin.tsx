@@ -461,7 +461,7 @@ export default function ITAdminDashboard() {
   const [auditLogs, setAuditLogs] = useState<any[]>(getInitialAuditLogs);
   const [departmentsList, setDepartmentsList] = useState<any[]>(getInitialDepartments);
   const [rolesList, setRolesList] = useState<{ label: string, value: string }[]>(ROLE_CATEGORIES);
-  const [analyticsPeriod, setAnalyticsPeriod] = useState('this_month');
+  const [analyticsPeriod, setAnalyticsPeriod] = useState('all_time');
   const [analyticsOverview, setAnalyticsOverview] = useState<any>({
     totalVolume: '0',
     avgVelocity: '0 hrs',
@@ -683,14 +683,26 @@ export default function ITAdminDashboard() {
     }
   }, [activeTab]);
 
-  // Re-fetch analytics only if period explicitly changes
+  // Refresh analytics when switching to the analytics tab
   useEffect(() => {
-    if (!isInitialLoading) {
-      dashboardApi.getAnalyticsOverview({ period: analyticsPeriod }).then(res => {
-        if (res.data?.data) setAnalyticsOverview(res.data.data);
+    if (activeTab === 'analytics') {
+      if (analyticsPeriod === 'custom' && !analyticsCustomStartDate && !analyticsCustomEndDate) {
+        return;
+      }
+      dashboardApi.getAnalyticsOverview({
+        period: analyticsPeriod,
+        ...(analyticsPeriod === 'custom' ? {
+          start_date: analyticsCustomStartDate || undefined,
+          end_date: analyticsCustomEndDate || undefined,
+        } : {}),
+      }).then(res => {
+        if (res.data?.data) {
+          setAnalyticsOverview(res.data.data);
+          setOverviewLoaded(true);
+        }
       }).catch(() => {});
     }
-  }, [analyticsPeriod]);
+  }, [activeTab]);
 
 
   const [newUserEmail, setNewUserEmail] = useState('');
@@ -2447,6 +2459,7 @@ export default function ITAdminDashboard() {
       dashboardApi.getAnalyticsOverview({ period: periodValue }).then((res) => {
         if (res.data?.data) {
           setAnalyticsOverview(res.data.data);
+          setOverviewLoaded(true);
         }
       }).catch(() => {});
     }
@@ -2465,6 +2478,7 @@ export default function ITAdminDashboard() {
     }).then((res) => {
       if (res.data?.data) {
         setAnalyticsOverview(res.data.data);
+        setOverviewLoaded(true);
       }
     }).catch(() => {});
   };
@@ -7975,35 +7989,49 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
 
       {/* ── ANALYTICS TAB ── */}
       {activeTab === 'analytics' && (() => {
-        // Live data calculations from backend overview with fallback to active post state
-        const totalVolumeNumber = Math.max(
-          Number(String(analyticsOverview?.totalVolume || '0').replace(/,/g, '')) || 0,
-          allMockPosts.length
-        );
+        // Live data calculations from backend overview (never mix unfiltered recent-15 posts once backend responds)
+        const hasLiveOverview = overviewLoaded;
+        const totalVolumeNumber = hasLiveOverview
+          ? (Number(String(analyticsOverview?.totalVolume || '0').replace(/,/g, '')) || 0)
+          : allMockPosts.length;
 
-        const publishedCount = Math.max(
-          Number(String(analyticsOverview?.contentPublished || '0').replace(/,/g, '')) || 0,
-          allMockPosts.filter((post: any) => ['published', 'approved'].includes(post.rawStatus)).length
-        );
+        const publishedCount = hasLiveOverview
+          ? (Number(String(analyticsOverview?.contentPublished || '0').replace(/,/g, '')) || 0)
+          : allMockPosts.filter((post: any) => ['published', 'approved'].includes(post.rawStatus)).length;
 
-        const rejectedCount = Number(analyticsOverview?.rejectedCount) || allMockPosts.filter((post: any) => ['rejected', 'returned_for_revision', 'publish_failed'].includes(post.rawStatus)).length;
+        const rejectedCount = hasLiveOverview
+          ? (Number(analyticsOverview?.rejectedCount ?? 0) || 0)
+          : allMockPosts.filter((post: any) => ['rejected', 'returned_for_revision', 'publish_failed'].includes(post.rawStatus)).length;
 
-        const pendingCount = Math.max(
-          Number(String(analyticsOverview?.pendingApproval || '0').replace(/,/g, '')) || 0,
-          allMockPosts.filter((post: any) => ['pending_office_head', 'pending_vice_president', 'pending_president', 'pending_imc_qa', 'publishing', 'scheduled'].includes(post.rawStatus)).length
-        );
+        const pendingCount = hasLiveOverview
+          ? (Number(String(analyticsOverview?.pendingApproval || '0').replace(/,/g, '')) || 0)
+          : allMockPosts.filter((post: any) => ['pending_office_head', 'pending_vice_president', 'pending_president', 'pending_imc_qa', 'publishing', 'scheduled'].includes(post.rawStatus)).length;
 
-        const activeUsersCount = Math.max(
-          Number(String(analyticsOverview?.activeUsers || '0').replace(/,/g, '')) || 0,
-          new Set(allMockPosts.map((p: any) => p.requestedBy || p.author)).size
-        );
+        const activeUsersCount = hasLiveOverview
+          ? (Number(String(analyticsOverview?.activeUsers || '0').replace(/,/g, '')) || 0)
+          : new Set(allMockPosts.map((p: any) => p.requestedBy || p.author)).size;
 
-        const complianceRateStr = analyticsOverview?.complianceRate
-          ? analyticsOverview.complianceRate
+        const complianceRateStr = hasLiveOverview
+          ? (analyticsOverview?.complianceRate || '0%')
           : (totalVolumeNumber > 0 ? `${Math.round((publishedCount / totalVolumeNumber) * 100)}%` : '0%');
 
-        const draftCount = Number(analyticsOverview?.draftCount) || allMockPosts.filter((post: any) => post.rawStatus === 'draft').length;
+        const draftCount = hasLiveOverview
+          ? (Number(analyticsOverview?.draftCount ?? 0) || 0)
+          : allMockPosts.filter((post: any) => post.rawStatus === 'draft').length;
         const statusTotal = Math.max(totalVolumeNumber, pendingCount + rejectedCount + publishedCount + draftCount, 1);
+        const periodVolumeSubtext =
+          analyticsPeriod === 'all_time'
+            ? 'All time volume'
+            : analyticsPeriod === 'this_month'
+              ? 'This month volume'
+              : analyticsPeriod === 'last_month'
+                ? 'Last month volume'
+                : analyticsPeriod === '3_months'
+                  ? 'Last 3 months volume'
+                  : analyticsPeriod === 'this_year'
+                    ? 'This year volume'
+                    : 'Selected range volume';
+
 
         // Trend badges from backend or proportional live defaults
         const submTrend = analyticsOverview?.submissionsTrend;
@@ -8043,6 +8071,10 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
             }))
           : fallbackMonths;
 
+        const yearlyTotalSubmissions =
+          analyticsOverview?.totalYearSubmissions !== undefined
+            ? Number(analyticsOverview.totalYearSubmissions) || 0
+            : monthsData.reduce((sum, d) => sum + (Number(d.posts) || 0), 0);
         const maxPosts = Math.max(...monthsData.map((d) => d.posts), 1);
         const yMax = Math.max(Math.ceil(maxPosts / 5) * 5, 20);
 
@@ -8172,7 +8204,7 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
           );
         });
 
-        Object.keys(deptCounts).forEach((dName) => {
+        if (!hasLiveOverview) Object.keys(deptCounts).forEach((dName) => {
           const matchingCollegeDept = departmentsList.find(
             (dept: any) =>
               normalizeDepartmentName(dept?.name) === normalizeDepartmentName(dName) ||
@@ -8216,7 +8248,7 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
             const s = String(pl).toLowerCase();
             if (s.includes('facebook')) platCounts.facebook++;
             if (s.includes('instagram')) platCounts.instagram++;
-            if (s.includes('web')) platCounts.website++;
+            if (s.includes('web') || s.includes('wordpress') || s.includes('portal') || s === 'wp') platCounts.website++;
           });
         });
 
@@ -8483,7 +8515,7 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
                   </View>
                 </View>
                 <View style={styles.analyticsKpiFooter}>
-                  <Text style={styles.analyticsKpiSubtext}>All time volume</Text>
+                  <Text style={styles.analyticsKpiSubtext}>{periodVolumeSubtext}</Text>
                   <Text style={styles.analyticsKpiCompare}>vs last month</Text>
                 </View>
               </View>
@@ -8575,7 +8607,7 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={styles.analyticsVolumePill}>
-                      <Text style={styles.analyticsVolumePillText}>Total Submissions: {totalVolumeNumber}</Text>
+                      <Text style={styles.analyticsVolumePillText}>Total Submissions: {yearlyTotalSubmissions}</Text>
                     </View>
                   </View>
                 </View>
