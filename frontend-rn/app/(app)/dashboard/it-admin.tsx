@@ -10210,7 +10210,7 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
               </TouchableOpacity>
 
               {/* When post is still pending approvers, provide Admin Bypass & Post button */}
-              {!canPublishStatus(previewPost?.rawStatus) && previewPost?.rawStatus !== 'published' && (
+              {!canPublishStatus(previewPost?.rawStatus) && !['published', 'publishing'].includes(previewPost?.rawStatus) && (
                 <TouchableOpacity
                   disabled={bypassingPostId === previewPost?.id || publishingPostId === previewPost?.id}
                   onPress={() => handleBypassPublish(previewPost.id)}
@@ -10236,8 +10236,31 @@ fetch('${typeof window !== 'undefined' ? window.location.origin : 'https://postf
                 </TouchableOpacity>
               )}
 
-              {/* When post is already published, partially published, or stuck in publishing, provide Push to Social Media so admins can trigger/re-push social media */}
-              {['published', 'publishing', 'partially_published'].includes(previewPost?.rawStatus) && (
+              {/* Only show Push to Social Media if stuck in publishing or if a published post still has unpublished target platforms */}
+              {(() => {
+                const status = previewPost?.rawStatus;
+                if (status !== 'publishing' && status !== 'published') return false;
+                if (status === 'publishing') return true;
+                const records: any[] = Array.isArray(previewPost?.rawPost?.publishing_records)
+                  ? previewPost.rawPost.publishing_records
+                  : [];
+                if (records.length === 0) return false;
+                const normalizePlat = (p: string) => {
+                  const s = String(p || '').trim().toLowerCase();
+                  if (s === 'fb') return 'facebook';
+                  if (s === 'ig') return 'instagram';
+                  if (['website', 'web', 'portal', 'wp', 'wordpress'].includes(s)) return 'wordpress';
+                  return s;
+                };
+                const targets = Array.from(new Set((previewPost?.platforms || []).map(normalizePlat).filter(Boolean)));
+                if (targets.length === 0) return false;
+                const publishedPlats = new Set(
+                  records
+                    .filter((r: any) => String(r?.status || '').toLowerCase() === 'published')
+                    .map((r: any) => normalizePlat(r?.platform))
+                );
+                return targets.some((t) => !publishedPlats.has(t));
+              })() && (
                 <TouchableOpacity
                   disabled={publishingPostId === previewPost?.id}
                   onPress={() => handlePublish(previewPost.id)}
