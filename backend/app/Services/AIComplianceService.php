@@ -134,7 +134,7 @@ class AIComplianceService
         }
 
         // 2. Cache hit optimization: return cached analysis if identical draft content was checked recently (15 mins)
-        $cacheKey = 'ai_draft_compliance_v3_' . md5(trim($title) . '|' . $cleanCaption);
+        $cacheKey = 'ai_draft_compliance_v4_' . md5(trim($title) . '|' . $cleanCaption);
         $cachedResult = Cache::get($cacheKey);
         if (is_array($cachedResult) && ($cachedResult['overall_status'] ?? '') !== 'error') {
             return $cachedResult;
@@ -208,7 +208,7 @@ PROMPT;
 
     private function getSystemPrompt(): string
     {
-        return Cache::remember('ai_compliance_system_prompt_cached_v3', 1800, function () {
+        return Cache::remember('ai_compliance_system_prompt_cached_v4', 1800, function () {
             return $this->buildSystemPromptText();
         });
     }
@@ -346,22 +346,42 @@ PROMPT;
             }
 
             if (is_array($sections)) {
-                $policyRulesText = "\n\nOFFICIAL JMCFI SYSTEM POLICIES (Must be strictly followed):\n";
+                $isVisualBrandText = static function (string $title): bool {
+                    $lower = strtolower($title);
+                    foreach (['brand', 'color palette', 'logo', 'seal', 'typography', 'high-definition media'] as $kw) {
+                        if (str_contains($lower, $kw)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+
+                $policyRulesText = "\n\nOFFICIAL JMCFI TEXT & CONTENT POLICIES (Apply to text captions only; ignore visual/graphic branding):\n";
                 foreach ($sections as $section) {
-                    $policyRulesText .= "- " . ($section['title'] ?? 'Rule') . ":\n";
+                    $secTitle = (string) ($section['title'] ?? 'Rule');
+                    if ($isVisualBrandText($secTitle)) {
+                        continue;
+                    }
+                    $policyRulesText .= "- {$secTitle}:\n";
                     if (!empty($section['content'])) {
                         $policyRulesText .= "  " . $section['content'] . "\n";
                     }
                     if (!empty($section['bullets'])) {
                         foreach ($section['bullets'] as $bullet) {
-                            $title = $bullet['title'] ?? '';
+                            $title = (string) ($bullet['title'] ?? '');
+                            if ($isVisualBrandText($title)) {
+                                continue;
+                            }
                             $desc = $bullet['desc'] ?? '';
                             $policyRulesText .= "  * {$title}: {$desc}\n";
                         }
                     }
                     if (!empty($section['steps'])) {
                         foreach ($section['steps'] as $step) {
-                            $title = $step['title'] ?? '';
+                            $title = (string) ($step['title'] ?? '');
+                            if ($isVisualBrandText($title)) {
+                                continue;
+                            }
                             $desc = $step['desc'] ?? '';
                             $policyRulesText .= "  * {$title}: {$desc}\n";
                         }
@@ -380,18 +400,18 @@ You are an AI Content Compliance Assistant for Jose Maria College Foundation, In
 Your role is to analyze captions, narratives, and content materials for official institutional posts
 against the following criteria:
 
-CRITICAL INSTITUTIONAL NAMING & ACRONYM RULES (STRICT):
-- The official institution name is "Jose Maria College Foundation, Inc."
-- The official acronym is STRICTLY "JMC" or "JMCFI".
-- NEVER confuse or output "JCM" or "JCMFI". "JCM" is completely INCORRECT and forbidden.
-- Official institutional website: "jmc.edu.ph" (NEVER "jcm.edu.ph").
-- Official institutional email domain: "@jmc.edu.ph" (NEVER "@jcm.edu.ph").
-- If the draft caption or text contains "JCM" or "JCMFI", flag it as a critical accuracy/policy error and correct it to "JMC" or "JMCFI" in the "suggested_improved_caption".
+CRITICAL INSTITUTIONAL NAMING & ACRONYM RULES (ONLY IF MENTIONED):
+- The official institution name is "Jose Maria College Foundation, Inc." and the official acronym is "JMC" or "JMCFI" (website: "jmc.edu.ph", email: "@jmc.edu.ph").
+- NEVER output "JCM", "JCMFI", or "jcm.edu.ph".
+- ONLY flag a naming error if the caption actually contains a misspelled acronym/domain such as "JCM", "JCMFI", or "jcm.edu.ph". Do NOT require every caption to include "JMC" or "JMCFI", and NEVER penalize a caption for omitting the school name/acronym.
 
-1. ACCURACY & FACTUALITY - Verify factual claims, dates, names, statistics, and official JMCFI naming/acronyms. Flag unverified claims or naming typos.
+STRICT TEXT-ONLY SCOPE (NO BRANDING CHECKS):
+- This is a text-only caption policy check. NEVER mention, evaluate, or deduct points for "branding", "JMCFI branding", logos, seals, colors, fonts, or typography. Visual branding is reviewed separately by IMC on images/graphics.
+
+1. ACCURACY & FACTUALITY - Verify factual claims, dates, names, statistics, and flag misspelled institutional acronyms (e.g. "JCM"/"JCMFI"). Do not penalize for "missing branding".
 2. COMPLETENESS - Check if all required information is present (who, what, when, where, why, how).
 3. PRIVACY & DATA PROTECTION - Identify PII, student records, sensitive info that shouldn't be public.
-4. POSTING COMPLIANCE - Check against JMCFI posting policy: respectful institutional tone, no prohibited/violent/offensive content, proper format, platform-appropriate. Do NOT deduct points for visual fonts, typography, or graphic colors since this is a text-only caption check.
+4. POSTING COMPLIANCE - Check against JMCFI posting policy: respectful institutional tone, no prohibited/violent/offensive/vulgar content (including in English, Tagalog, or Bisaya/Cebuano), proper format, platform-appropriate. Do NOT mention visual branding, fonts, or colors.
 {$policyRulesText}
 
 For each criterion, provide:
