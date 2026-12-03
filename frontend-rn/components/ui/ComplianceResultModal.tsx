@@ -43,37 +43,30 @@ const CRITERIA_META = [
   {
     key: 'accuracy',
     label: 'Accuracy',
-    weight: 20,
+    weight: 25,
     icon: 'shield-checkmark-outline',
     focus: 'Factual claims, dates, names, and verifiable details',
   },
   {
     key: 'completeness',
     label: 'Completeness',
-    weight: 20,
+    weight: 25,
     icon: 'list-outline',
     focus: 'Essential event/post details (who, what, when, where, why)',
   },
   {
-    key: 'branding',
-    label: 'Branding',
-    weight: 20,
-    icon: 'color-palette-outline',
-    focus: 'Official JMCFI naming, institutional tone, and style guidelines',
-  },
-  {
     key: 'privacy',
     label: 'Privacy',
-    weight: 20,
+    weight: 25,
     icon: 'lock-closed-outline',
     focus: 'Data protection, student/staff privacy, and sensitive information',
   },
   {
     key: 'compliance',
     label: 'Policy Rules',
-    weight: 20,
+    weight: 25,
     icon: 'document-text-outline',
-    focus: 'JMCFI posting policy rules, format, and platform appropriateness',
+    focus: 'JMCFI posting policy rules, tone, format, and platform appropriateness',
   },
 ] as const;
 
@@ -109,22 +102,20 @@ export const ComplianceResultModal: React.FC<ComplianceResultModalProps> = ({
 }) => {
   const [isBreakdownExpanded, setIsBreakdownExpanded] = useState(true);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({
-    accuracy: true,
-    completeness: true,
-    branding: true,
-    privacy: true,
-    compliance: true,
+    accuracy: false,
+    completeness: false,
+    privacy: false,
+    compliance: false,
   });
 
   useEffect(() => {
     if (visible) {
       setIsBreakdownExpanded(true);
       setExpandedCriteria({
-        accuracy: true,
-        completeness: true,
-        branding: true,
-        privacy: true,
-        compliance: true,
+        accuracy: false,
+        completeness: false,
+        privacy: false,
+        compliance: false,
       });
     }
   }, [visible]);
@@ -213,8 +204,8 @@ export const ComplianceResultModal: React.FC<ComplianceResultModalProps> = ({
       overallScore: roundedOverall,
       exactTotal,
       effectiveStatus,
-      method: scoringBasis?.method || 'Equal Weighted Average (5 Criteria × 20% each)',
-      formula: scoringBasis?.formula || '(Accuracy + Completeness + Branding + Privacy + Policy Rules) ÷ 5',
+      method: scoringBasis?.method || 'Equal Weighted Average (4 Criteria × 25% each)',
+      formula: scoringBasis?.formula || '(Accuracy + Completeness + Privacy + Policy Rules) ÷ 4',
       calculationText,
       statusReason,
       thresholds: {
@@ -406,7 +397,7 @@ export const ComplianceResultModal: React.FC<ComplianceResultModalProps> = ({
                 {/* Detailed Criteria Breakdown */}
                 <View style={{ marginBottom: 20 }}>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.analysisTitle}>Criteria Breakdown (5 × 20%)</Text>
+                    <Text style={styles.analysisTitle}>Criteria Breakdown (4 × 25%)</Text>
                     <Text style={styles.sectionHint}>Tap any criterion to toggle details</Text>
                   </View>
 

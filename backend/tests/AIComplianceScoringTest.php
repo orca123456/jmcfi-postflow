@@ -24,14 +24,15 @@ final class AIComplianceScoringTest extends TestCase
         Cache::flush();
     }
 
-    public function test_overall_score_is_deterministically_computed_from_five_criteria_with_reasons_and_basis(): void
+    public function test_overall_score_is_deterministically_computed_from_four_criteria_with_reasons_and_basis(): void
     {
         // Deliberately return a mismatched overall_compliance_score (99) from AI to prove PHP recalculates it to 83%
+        // Exact math: (90*0.25 + 76*0.25 + 96*0.25 + 70*0.25) = 22.5 + 19 + 24 + 17.5 = 83%
         $fakeJson = json_encode([
             'overall_compliance_score' => 99,
             'overall_status' => 'compliant',
             'policy_alignment' => 'aligned',
-            'analysis_logic' => 'Strong announcement overall, though event venue and font reminder should be checked.',
+            'analysis_logic' => 'Strong announcement overall, though event venue details should be added.',
             'suggested_improved_caption' => 'Improved caption for JMCFI event.',
             'rejection_reason_suggestion' => null,
             'revision_guidance' => 'Add venue details.',
@@ -45,21 +46,14 @@ final class AIComplianceScoringTest extends TestCase
                 ],
                 'completeness' => [
                     'passed' => true,
-                    'score' => 75,
+                    'score' => 76,
                     'reason' => '', // Test fallback synthesis
                     'issues' => ['Missing exact venue room number.'],
                     'suggestions' => ['Include the campus venue and time.'],
                 ],
-                'branding' => [
-                    'passed' => true,
-                    'score' => 85,
-                    'reason' => 'Uses official JMCFI name and formal institutional tone.',
-                    'issues' => [],
-                    'suggestions' => ['Ensure Montserrat is used on accompanying graphic.'],
-                ],
                 'privacy' => [
                     'passed' => true,
-                    'score' => 95,
+                    'score' => 96,
                     'reason' => 'No personal student data or private contact details exposed.',
                     'issues' => [],
                     'suggestions' => [],
@@ -84,14 +78,14 @@ final class AIComplianceScoringTest extends TestCase
         $service = new AIComplianceService($mockClient);
         $result = $service->checkDraftCompliance('Campus Announcement', 'Official JMCFI announcement caption.');
 
-        // Exact math: (90*0.2 + 75*0.2 + 85*0.2 + 95*0.2 + 70*0.2) = 18 + 15 + 17 + 19 + 14 = 83%
         $this->assertSame(83, $result['compliance_score']);
         $this->assertSame('needs_review', $result['overall_status']);
         $this->assertSame('partially_aligned', $result['policy_alignment']);
+        $this->assertArrayNotHasKey('branding', $result['checks']);
 
         // Per-criterion weights, weighted points, and reason (including synthesized fallback)
-        $this->assertSame(20, $result['checks']['accuracy']['weight']);
-        $this->assertSame(18.0, (float) $result['checks']['accuracy']['weighted_points']);
+        $this->assertSame(25, $result['checks']['accuracy']['weight']);
+        $this->assertSame(22.5, (float) $result['checks']['accuracy']['weighted_points']);
         $this->assertSame('Dates and program title are clear and verifiable.', $result['checks']['accuracy']['reason']);
         $this->assertStringContainsString('Missing exact venue room number.', $result['checks']['completeness']['reason']);
 
@@ -112,11 +106,10 @@ final class AIComplianceScoringTest extends TestCase
             'analysis_logic' => 'Contains student ID numbers.',
             'suggested_improved_caption' => 'Redacted caption.',
             'checks' => [
-                'accuracy' => ['passed' => true, 'score' => 95, 'reason' => 'Accurate.', 'issues' => [], 'suggestions' => []],
-                'completeness' => ['passed' => true, 'score' => 90, 'reason' => 'Complete.', 'issues' => [], 'suggestions' => []],
-                'branding' => ['passed' => true, 'score' => 90, 'reason' => 'On-brand.', 'issues' => [], 'suggestions' => []],
+                'accuracy' => ['passed' => true, 'score' => 96, 'reason' => 'Accurate.', 'issues' => [], 'suggestions' => []],
+                'completeness' => ['passed' => true, 'score' => 92, 'reason' => 'Complete.', 'issues' => [], 'suggestions' => []],
                 'privacy' => ['passed' => false, 'score' => 40, 'reason' => 'Exposes student PII.', 'issues' => ['Student mobile numbers listed.'], 'suggestions' => ['Remove personal phone numbers.']],
-                'compliance' => ['passed' => true, 'score' => 85, 'reason' => 'Format ok.', 'issues' => [], 'suggestions' => []],
+                'compliance' => ['passed' => true, 'score' => 84, 'reason' => 'Format ok.', 'issues' => [], 'suggestions' => []],
             ],
         ]);
 
@@ -130,8 +123,8 @@ final class AIComplianceScoringTest extends TestCase
         $service = new AIComplianceService($mockClient);
         $result = $service->checkDraftCompliance('Student List', 'Student phone numbers 09171234567.');
 
-        // Average is (95+90+90+40+85)/5 = 80%, but privacy < 50% forces non_compliant
-        $this->assertSame(80, $result['compliance_score']);
+        // Average is (96+92+40+84)/4 = 78%, and privacy < 50% forces non_compliant
+        $this->assertSame(78, $result['compliance_score']);
         $this->assertSame('non_compliant', $result['overall_status']);
         $this->assertSame('not_aligned', $result['policy_alignment']);
         $this->assertFalse($result['checks']['privacy']['passed']);
