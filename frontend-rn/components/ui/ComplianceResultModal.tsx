@@ -329,7 +329,7 @@ export const ComplianceResultModal: React.FC<ComplianceResultModalProps> = ({
                     style={{ marginRight: 5 }}
                   />
                   <Text style={styles.toggleBasisText}>
-                    {isBreakdownExpanded ? 'Hide Score Basis & Criteria Breakdown' : 'Click to View Score Basis & Criteria Breakdown'}
+                    {isBreakdownExpanded ? 'Hide Criteria Breakdown' : 'Click to View Criteria Breakdown'}
                   </Text>
                   <Ionicons
                     name={isBreakdownExpanded ? 'chevron-up' : 'chevron-down'}
@@ -341,59 +341,9 @@ export const ComplianceResultModal: React.FC<ComplianceResultModalProps> = ({
               </View>
             </View>
 
-            {/* Expandable Overall Score Basis + Criteria Breakdown */}
+            {/* Expandable Criteria Breakdown */}
             {isBreakdownExpanded && computedBreakdown.items.length > 0 && (
               <>
-                {/* Overall Percentage Basis Card */}
-                <View style={styles.basisCard}>
-                  <View style={styles.basisHeaderRow}>
-                    <Ionicons name="calculator-outline" size={16} color="#4D027D" />
-                    <Text style={styles.basisCardTitle}>How {displayScore}% Alignment Was Calculated</Text>
-                  </View>
-
-                  <Text style={styles.basisReasonText}>{computedBreakdown.statusReason}</Text>
-
-                  <View style={styles.basisFormulaBox}>
-                    <Text style={styles.basisMetaLabel}>METHOD & FORMULA</Text>
-                    <Text style={styles.basisMetaValue}>{computedBreakdown.method}</Text>
-                    <Text style={styles.basisFormulaText}>{computedBreakdown.formula}</Text>
-                    <View style={styles.basisDivider} />
-                    <Text style={styles.basisMetaLabel}>EXACT COMPUTATION</Text>
-                    <Text style={styles.basisCalculationText}>{computedBreakdown.calculationText}</Text>
-                  </View>
-
-                  {/* Threshold Bands */}
-                  <View style={styles.thresholdRow}>
-                    <View
-                      style={[
-                        styles.thresholdPill,
-                        (activeStatus === 'compliant' || activeStatus === 'pass') && styles.thresholdPillActiveGreen,
-                      ]}
-                    >
-                      <View style={[styles.thresholdDot, { backgroundColor: '#10B981' }]} />
-                      <Text style={styles.thresholdText}>85–100% Compliant</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.thresholdPill,
-                        (activeStatus === 'needs_review' || activeStatus === 'review_required') && styles.thresholdPillActiveAmber,
-                      ]}
-                    >
-                      <View style={[styles.thresholdDot, { backgroundColor: '#F59E0B' }]} />
-                      <Text style={styles.thresholdText}>70–84% Needs Review</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.thresholdPill,
-                        (activeStatus === 'non_compliant' || activeStatus === 'fail') && styles.thresholdPillActiveRed,
-                      ]}
-                    >
-                      <View style={[styles.thresholdDot, { backgroundColor: '#EF4444' }]} />
-                      <Text style={styles.thresholdText}>&lt;70% Non-Compliant</Text>
-                    </View>
-                  </View>
-                </View>
-
                 {/* Detailed Criteria Breakdown */}
                 <View style={{ marginBottom: 20 }}>
                   <View style={styles.sectionHeaderRow}>
