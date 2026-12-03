@@ -913,6 +913,7 @@ export default function RequestorDashboard() {
   const [complianceStatus, setComplianceStatus] = useState('');
   const [complianceAnalysis, setComplianceAnalysis] = useState('');
   const [complianceChecks, setComplianceChecks] = useState<any>({});
+  const [complianceScoringBasis, setComplianceScoringBasis] = useState<any>(null);
   const [complianceSuggestedCaption, setComplianceSuggestedCaption] = useState<string | null>(null);
 
   const [isCheckingPolicy, setIsCheckingPolicy] = useState(false);
@@ -938,6 +939,7 @@ export default function RequestorDashboard() {
         setComplianceStatus(data.overall_status || 'compliant');
         setComplianceAnalysis(data.analysis_logic || '');
         setComplianceChecks(data.checks || {});
+        setComplianceScoringBasis(data.scoring_basis || null);
         setComplianceSuggestedCaption(data.suggested_caption || null);
         setIsComplianceModalVisible(true);
       }
@@ -3875,6 +3877,7 @@ export default function RequestorDashboard() {
         status={complianceStatus}
         analysisLogic={complianceAnalysis}
         checks={complianceChecks}
+        scoringBasis={complianceScoringBasis}
         suggestedCaption={complianceSuggestedCaption}
         onApplySuggestedCaption={(text) => {
           const sanitized = (text || '')

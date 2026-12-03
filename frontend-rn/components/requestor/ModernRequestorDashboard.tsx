@@ -549,6 +549,7 @@ export const ModernRequestorDashboard: React.FC<ModernRequestorDashboardProps> =
   const [complianceStatus, setComplianceStatus] = useState('');
   const [complianceAnalysis, setComplianceAnalysis] = useState('');
   const [complianceChecks, setComplianceChecks] = useState<any>({});
+  const [complianceScoringBasis, setComplianceScoringBasis] = useState<any>(null);
   const [complianceSuggestedCaption, setComplianceSuggestedCaption] = useState<string | null>(null);
   const [isCheckingPolicy, setIsCheckingPolicy] = useState(false);
 
@@ -1005,6 +1006,7 @@ export const ModernRequestorDashboard: React.FC<ModernRequestorDashboardProps> =
         setComplianceStatus(data.overall_status || 'compliant');
         setComplianceAnalysis(data.analysis_logic || '');
         setComplianceChecks(data.checks || {});
+        setComplianceScoringBasis(data.scoring_basis || null);
         setComplianceSuggestedCaption(data.suggested_caption || null);
         setIsComplianceModalVisible(true);
       }
@@ -2280,6 +2282,7 @@ export const ModernRequestorDashboard: React.FC<ModernRequestorDashboardProps> =
         status={complianceStatus}
         analysisLogic={complianceAnalysis}
         checks={complianceChecks}
+        scoringBasis={complianceScoringBasis}
         suggestedCaption={complianceSuggestedCaption}
         onApplySuggestedCaption={(newCaption) => {
           setFormCaption(newCaption);
